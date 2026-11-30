@@ -495,50 +495,86 @@
       if (autoStart) await startScanner();
     }
 
+
     async function confirmCheckin() {
-      if (!pendingTicketToken || processing) return;
+      const hasPendingTicket = pendingCheckinMode === 'ticketNo'
+        ? Boolean(pendingTicketNo)
+        : Boolean(pendingTicketToken);
+    
+      if (!hasPendingTicket || processing) return;
+    
       const session = getSession();
       if (!session) {
-        showLoggedOut(); showMessage('Sesi berakhir. Silakan login kembali.', 'error'); return;
+        showLoggedOut();
+        showMessage('Sesi berakhir. Silakan login kembali.', 'error');
+        return;
       }
+    
       processing = true;
       confirmCheckinBtn.disabled = true;
       cancelCheckinBtn.disabled = true;
       showMessage('Memproses check-in...', '');
+    
       try {
-        const checkinAction = pendingCheckinMode === 'ticketNo' ? 'checkinbyno' : 'checkin';
+        const checkinAction = pendingCheckinMode === 'ticketNo'
+          ? 'checkinbyno'
+          : 'checkin';
+    
         const checkinFields = pendingCheckinMode === 'ticketNo'
           ? { ticketNo: pendingTicketNo, sessionToken: session.sessionToken }
           : { token: pendingTicketToken, sessionToken: session.sessionToken };
+    
         const result = await sendBridgeRequest(checkinAction, checkinFields);
+    
         if (result.sessionExpired) {
-          localStorage.removeItem(SESSION_STORAGE_KEY); showLoggedOut();
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          showLoggedOut();
           showMessage(result.message || 'Sesi berakhir. Silakan login kembali.', 'error');
           return;
         }
+    
         if (!result.ok) {
           showMessage(result.message || 'Check-in gagal.', 'error');
           return;
         }
+    
         confirmPanel.classList.add('hidden');
-        successDetail.innerHTML = '<strong>Nomor Tiket:</strong> ' + escapeHtml(pendingTicketInfo.ticketNo || '-') + '<br>' +
-          '<strong>Nama:</strong> ' + escapeHtml(result.name || pendingTicketInfo.name || '-') + '<br>' +
-          '<strong>Order ID:</strong> ' + escapeHtml(result.orderId || pendingTicketInfo.orderId || '-') + '<br>' +
-          '<strong>Petugas:</strong> ' + escapeHtml(result.checkedInBy || session.staffName || '-') + '<br>' +
-          '<strong>Waktu:</strong> ' + escapeHtml(result.checkInTime ? new Date(result.checkInTime).toLocaleString('id-ID') : '-');
+    
+        successDetail.innerHTML =
+          '<strong>Nomor Tiket:</strong> ' +
+          escapeHtml(pendingTicketInfo.ticketNo || '-') + '<br>' +
+          '<strong>Nama:</strong> ' +
+          escapeHtml(result.name || pendingTicketInfo.name || '-') + '<br>' +
+          '<strong>Order ID:</strong> ' +
+          escapeHtml(result.orderId || pendingTicketInfo.orderId || '-') + '<br>' +
+          '<strong>Petugas:</strong> ' +
+          escapeHtml(result.checkedInBy || session.staffName || '-') + '<br>' +
+          '<strong>Waktu:</strong> ' +
+          escapeHtml(
+            result.checkInTime
+              ? new Date(result.checkInTime).toLocaleString('id-ID')
+              : '-'
+          );
+    
         successPanel.classList.remove('hidden');
         document.getElementById('reader').classList.add('hidden');
         scannerControls.classList.add('hidden');
+    
         showMessage('CHECK-IN BERHASIL', 'success');
+    
         pendingTicketToken = '';
       } catch (error) {
-        showMessage('Gagal menghubungi server: ' + (error.message || String(error)), 'error');
+        showMessage(
+          'Gagal menghubungi server: ' + (error.message || String(error)),
+          'error'
+        );
       } finally {
         processing = false;
         confirmCheckinBtn.disabled = false;
         cancelCheckinBtn.disabled = false;
       }
     }
+
 
     loginBtn.addEventListener('click', login);
     startBtn.addEventListener('click', startScanner);
